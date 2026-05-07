@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Recruitment Tracker Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1" integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" crossorigin="anonymous"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f0f2f5;color:#1a1a2e}
+.header{background:linear-gradient(135deg,#1a1a2e,#0f3460);padding:16px 28px;display:flex;align-items:center;justify-content:space-between}
+.header h1{color:#fff;font-size:19px;font-weight:700}.header h1 span{color:#60a5fa}
+.header-meta{color:rgba(255,255,255,.55);font-size:12px}
+.tab-bar{display:flex;background:#fff;border-bottom:2px solid #e2e8f0;padding:0 24px;position:sticky;top:0;z-index:100;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.tab-btn{padding:13px 24px;font-size:14px;font-weight:600;border:none;background:none;cursor:pointer;color:#64748b;border-bottom:3px solid transparent;margin-bottom:-2px;transition:all .18s;display:flex;align-items:center;gap:7px}
+.tab-btn:hover{color:#2563eb}.tab-btn.active{color:#2563eb;border-bottom-color:#2563eb}
+.tab-badge{background:#e0e7ff;color:#2563eb;border-radius:10px;padding:1px 7px;font-size:11px;font-weight:700}
+.tab-btn.active .tab-badge{background:#2563eb;color:#fff}
+.content{padding:18px 22px;max-width:1440px;margin:0 auto}
+.panel{display:none}.panel.active{display:block}
+/* KPI */
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:#fff;border-radius:10px;padding:14px 18px;box-shadow:0 1px 4px rgba(0,0,0,.07);border-left:4px solid var(--c)}
+.kpi-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:#64748b;margin-bottom:5px}
+.kpi-val{font-size:26px;font-weight:800;color:var(--c)}.kpi-sub{font-size:10px;color:#94a3b8;margin-top:3px}
+/* Section title */
+.stitle{font-size:14px;font-weight:700;color:#1a1a2e;margin:0 0 10px;display:flex;align-items:center;gap:7px}
+.stitle::before{content:'';width:3px;height:16px;background:#2563eb;border-radius:2px}
+/* Cards grid */
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-bottom:20px}
+.card{background:#fff;border-radius:10px;padding:14px 16px;box-shadow:0 1px 4px rgba(0,0,0,.07);cursor:pointer;transition:all .18s;border:2px solid transparent}
+.card:hover{border-color:#93c5fd;transform:translateY(-2px);box-shadow:0 4px 14px rgba(37,99,235,.13)}
+.card.sel{border-color:#2563eb;box-shadow:0 4px 14px rgba(37,99,235,.22)}
+.card-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.card-name{font-size:14px;font-weight:700;color:#1a1a2e}
+.card-sub{font-size:11px;color:#94a3b8;margin-top:2px}
+.pbadge{padding:2px 8px;border-radius:12px;font-size:10px;font-weight:700}
+.p1{background:#fef2f2;color:#dc2626}.p2{background:#fff7ed;color:#ea580c}.p3{background:#fefce8;color:#ca8a04}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.chip{display:flex;flex-direction:column;align-items:center;background:#f8fafc;border-radius:6px;padding:4px 7px;min-width:44px;border:1px solid #e2e8f0}
+.chip-v{font-size:13px;font-weight:800;color:#1a1a2e}.chip-l{font-size:9px;font-weight:600;text-transform:uppercase;color:#94a3b8;letter-spacing:.3px;margin-top:1px}
+.chip.hi{background:#f0fdf4;border-color:#bbf7d0}.chip.hi .chip-v{color:#16a34a}
+.pbar{margin-top:8px;height:5px;background:#e2e8f0;border-radius:3px;overflow:hidden}
+.pfill{height:100%;border-radius:3px;background:linear-gradient(90deg,#2563eb,#7c3aed)}
+.pct-lbl{text-align:right;font-size:9px;color:#94a3b8;margin-top:3px}
+/* Funnel */
+.funnel-wrap{background:#fff;border-radius:10px;padding:16px 20px;box-shadow:0 1px 4px rgba(0,0,0,.07);margin-bottom:18px}
+.frow{display:flex;align-items:center;margin-bottom:7px;gap:8px}
+.flbl{width:160px;font-size:11px;font-weight:600;color:#475569;text-align:right;flex-shrink:0}
+.fbar-wrap{flex:1;background:#e2e8f0;border-radius:4px;height:22px;overflow:hidden}
+.fbar{height:100%;border-radius:4px;display:flex;align-items:center;padding-left:7px;font-size:10px;font-weight:700;color:#fff;min-width:24px}
+.fcount{width:36px;font-size:12px;font-weight:700;text-align:right}
+/* Charts */
+.chart-wrap{background:#fff;border-radius:10px;padding:16px 20px;box-shadow:0 1px 4px rgba(0,0,0,.07);margin-bottom:18px}
+.chart-wrap canvas{max-height:240px}
+/* Detail view */
+.det-header{background:linear-gradient(135deg,#eff6ff,#f0f9ff);border-radius:10px;padding:16px 20px;margin-bottom:16px;border:1px solid #bfdbfe}
+.det-name{font-size:18px;font-weight:800;color:#1a1a2e}
+.det-meta{font-size:12px;color:#64748b;margin-top:3px}
+.det-stats{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+.det-stat{background:#fff;border-radius:8px;padding:8px 14px;text-align:center;border:1px solid #e2e8f0;min-width:72px}
+.det-stat .n{font-size:20px;font-weight:800}.det-stat .l{font-size:9px;font-weight:600;text-transform:uppercase;color:#94a3b8;letter-spacing:.4px;margin-top:1px}
+.chart-2col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+@media(max-width:680px){.chart-2col{grid-template-columns:1fr}}
+.back-btn{display:inline-flex;align-items:center;gap:5px;border:1px solid #e2e8f0;border-radius:7px;padding:5px 12px;font-size:12px;font-weight:600;color:#2563eb;cursor:pointer;background:#fff;margin-bottom:14px}
+.back-btn:hover{background:#eff6ff}
+/* Table */
+.tbl-wrap{background:#fff;border-radius:10px;padding:14px 18px;box-shadow:0 1px 4px rgba(0,0,0,.07);overflow-x:auto;margin-bottom:20px}
+.dtbl{width:100%;border-collapse:collapse;font-size:12px}
+.dtbl th{padding:7px 10px;background:#f1f5f9;color:#475569;font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:.4px;border-bottom:2px solid #e2e8f0;white-space:nowrap;text-align:left}
+.dtbl td{padding:8px 10px;border-bottom:1px solid #f1f5f9;color:#334155}
+.dtbl tr:hover td{background:#f8fafc}
+.dtbl .num{text-align:center;font-weight:700}
+/* Recruiter summary bar */
+.rec-bar{background:linear-gradient(135deg,#eff6ff,#f0fdf4);border-radius:10px;padding:14px 18px;margin-bottom:16px;display:flex;gap:18px;flex-wrap:wrap;align-items:center;border:1px solid #dbeafe}
+.rec-name{font-size:17px;font-weight:800}.rec-meta{font-size:11px;color:#64748b;margin-top:2px}
+.rec-stats{display:flex;gap:16px;flex-wrap:wrap}
+.rstat .n{font-size:18px;font-weight:800;color:#2563eb}.rstat .l{font-size:9px;font-weight:600;text-transform:uppercase;color:#94a3b8;letter-spacing:.4px}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>🎯 Recruitment Tracker — <span>Live Dashboard</span></h1>
+  <div class="header-meta">Updated: May 7, 2026</div>
+</div>
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="showTab('chaitanya',this)">👤 Chaitanya <span class="tab-badge" id="tb-ch"></span></button>
+  <button class="tab-btn" onclick="showTab('karthik',this)">👤 Karthik <span class="tab-badge" id="tb-ka"></span></button>
+</div>
+<div class="content">
+  <div id="panel-chaitanya" class="panel active"></div>
+  <div id="panel-karthik" class="panel"></div>
+</div>
+
+<script>
+// ── NORMALIZED DATA FORMAT (24 cols) ───────────────────────────────────────
+// [0]date [1]position [2]customer [3]location [4]noReq [5]priority [6]target
+// [7]sourced [8]intInt [9]selInt [10]rejInt
+// [11]proposed [12]cvRej [13]cvShort(0 for Karthik) [14]intClient
+// [15]rejAfterInt [16]shortlisted [17]finalSelect [18]drop
+// [19]hrInt [20]readyJoin [21]offerRej [22]joined [23]remark
+
+const CH = [
+ ["28-Apr","Computer Vision Eng","Autoliv","Bangalore",1,3,"7-May",5,5,5,0,  5,0,0,0, 0,0,0,0, 0,0,0,0, "On Hold"],
+ ["29-Apr","Computer Vision Eng","Autoliv","Bangalore",1,3,"7-May",0,0,0,0,  0,0,0,0, 0,0,0,0, 0,0,0,0, "On Hold"],
+ ["30-Apr","Computer Vision Eng","Autoliv","Bangalore",1,3,"7-May",0,0,0,0,  0,0,0,0, 0,0,0,0, 0,0,0,0, "On Hold"],
+ ["4-May", "Computer Vision Eng","Autoliv","Bangalore",1,3,"7-May",0,0,0,0,  0,0,0,0, 0,0,0,0, 0,0,0,0, "On Hold"],
+
+ ["28-Apr","CAD Eng (CATIA V5)","Autoliv","Bangalore",1,1,"7-May",11,7,7,0,  7,3,0,1, 0,1,0,1, 0,0,0,0, "Need more profiles"],
+ ["29-Apr","CAD Eng (CATIA V5)","Autoliv","Bangalore",1,1,"7-May", 0,0,0,0,  0,0,0,0, 0,0,0,0, 0,0,0,0, "Need to visit customer"],
+ ["30-Apr","CAD Eng (CATIA V5)","Autoliv","Bangalore",1,1,"7-May", 0,0,0,0,  0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["4-May", "CAD Eng (CATIA V5)","Autoliv","Bangalore",1,1,"7-May", 0,0,0,0,  0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["5-May", "CAD Eng (CATIA V5)","Autoliv","Bangalore",1,1,"7-May", 0,0,0,0,  0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["6-May", "CAD Eng (CATIA V5)","Autoliv","Bangalore",1,1,"7-May", 5,4,4,0,  4,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+
+ ["28-Apr","Full Stack Developer","Autoliv","Bangalore",1,2,"7-May",6,6,6,0, 6,3,0,3, 1,0,0,0, 0,0,0,0, ""],
+ ["29-Apr","Full Stack Developer","Autoliv","Bangalore",1,2,"7-May",0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, "Follow-up email with client"],
+ ["30-Apr","Full Stack Developer","Autoliv","Bangalore",1,2,"7-May",0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["4-May", "Full Stack Developer","Autoliv","Bangalore",1,2,"7-May",0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["5-May", "Full Stack Developer","Autoliv","Bangalore",1,2,"7-May",0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, "On Hold"],
+
+ ["28-Apr","Hexa Meshing Eng","Autoliv","Bangalore",2,1,"7-May", 8,8,6,2, 6,4,0,2, 0,2,0,0, 0,0,0,0, ""],
+ ["29-Apr","Hexa Meshing Eng","Autoliv","Bangalore",2,1,"7-May", 4,4,4,0, 4,0,4,4, 2,2,0,0, 0,0,0,0, "2 rejected, 2 need F2F"],
+ ["30-Apr","Hexa Meshing Eng","Autoliv","Bangalore",2,1,"7-May", 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["4-May", "Hexa Meshing Eng","Autoliv","Bangalore",2,1,"7-May", 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["5-May", "Hexa Meshing Eng","Autoliv","Bangalore",2,1,"7-May", 1,1,1,0, 1,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["6-May", "Hexa Meshing Eng","Autoliv","Bangalore",2,1,"15-May",3,3,2,1, 2,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+
+ ["28-Apr","Design Engineer","Bullwork","Bangalore",1,1,"7-May",  0,0,0,0,  0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["29-Apr","Design Engineer","Bullwork","Bangalore",1,1,"7-May", 10,7,4,3, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["30-Apr","Design Engineer","Bullwork","Bangalore",1,1,"7-May",  4,2,2,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["4-May", "Design Engineer","Bullwork","Bangalore",1,1,"7-May",  2,4,0,3, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["5-May", "Design Engineer","Bullwork","Bangalore",1,1,"7-May",  3,2,2,2, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["6-May", "Design Engineer","Bullwork","Bangalore",1,1,"12-May", 4,4,2,2, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+
+ ["28-Apr","Electrical HW Eng","SEG","Bangalore",1,1,"15-May",15,10,9,1, 9,1,0,8, 0,0,0,0, 0,0,0,0, ""],
+ ["29-Apr","Electrical HW Eng","SEG","Bangalore",1,1,"15-May", 0, 0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["30-Apr","Electrical HW Eng","SEG","Bangalore",1,1,"15-May", 2, 2,2,0, 2,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["4-May", "Electrical HW Eng","SEG","Bangalore",1,1,"15-May", 0, 0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["5-May", "Electrical HW Eng","SEG","Bangalore",1,1,"15-May", 1, 1,1,0, 1,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["6-May", "Electrical HW Eng","SEG","Bangalore",1,1,"15-May", 0, 0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+
+ ["28-Apr","FEA Simulation Eng","SEG","Bangalore",1,1,"15-May", 6,4,4,0, 4,1,3,1, 0,0,0,0, 0,0,0,0, ""],
+ ["29-Apr","FEA Simulation Eng","SEG","Bangalore",1,1,"15-May", 2,2,2,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["30-Apr","FEA Simulation Eng","SEG","Bangalore",1,1,"15-May", 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["4-May", "FEA Simulation Eng","SEG","Bangalore",1,1,"15-May", 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["5-May", "FEA Simulation Eng","SEG","Bangalore",1,1,"15-May", 1,1,1,0, 1,0,0,1, 1,0,0,0, 0,0,0,0, ""],
+ ["6-May", "FEA Simulation Eng","SEG","Bangalore",1,1,"15-May", 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+
+ ["28-Apr","PCB Designer","SEG","Bangalore",1,1,"15-May",13,9,8,1, 8,2,0,6, 2,3,0,0, 0,0,0,0, ""],
+ ["29-Apr","PCB Designer","SEG","Bangalore",1,1,"15-May", 3,2,2,0, 2,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["30-Apr","PCB Designer","SEG","Bangalore",1,1,"15-May", 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["4-May", "PCB Designer","SEG","Bangalore",1,1,"15-May", 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["5-May", "PCB Designer","SEG","Bangalore",1,1,"15-May", 2,2,2,0, 2,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["6-May", "PCB Designer","SEG","Bangalore",1,1,"15-May", 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+
+ ["28-Apr","SW Tester (SIL)","SEG","Bangalore",1,1,"15-May",15,12,7,5, 7,1,0,6, 2,3,0,2, 1,1,0,0, ""],
+ ["29-Apr","SW Tester (SIL)","SEG","Bangalore",1,1,"15-May", 8, 8,2,6, 6,3,0,3, 0,0,0,0, 0,0,0,0, ""],
+ ["30-Apr","SW Tester (SIL)","SEG","Bangalore",1,1,"15-May", 0, 0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["4-May", "SW Tester (SIL)","SEG","Bangalore",1,1,"15-May", 0, 0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["5-May", "SW Tester (SIL)","SEG","Bangalore",1,1,"15-May", 0, 0,0,0, 0,0,0,0, 0,1,1,0, 0,0,0,0, ""],
+ ["6-May", "SW Tester (SIL)","SEG","Bangalore",1,1,"15-May", 0, 0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+
+ ["4-May", "Plastic Trims Eng","RESRG","Bangalore",1,1,"15-May",23,17,9,8, 9,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["5-May", "Plastic Trims Eng","RESRG","Bangalore",1,1,"15-May", 0, 0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["6-May", "Plastic Trims Eng","RESRG","Bangalore",1,1,"15-May", 0, 0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+];
+
+const KA = [
+ ["28-Apr","Design Engineer","Lucy","Vadodara",3,1,"8-May", 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["29-Apr","Design Engineer","Lucy","Vadodara",3,1,"8-May", 2,2,2,0, 0,0,0,0, 0,0,1,0, 1,1,0,1, ""],
+ ["30-Apr","Design Engineer","Lucy","Vadodara",3,1,"8-May", 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["1-May", "Design Engineer","Lucy","Vadodara",4,1,"8-May", 2,2,2,0, 2,0,0,2, 0,2,2,0, 2,2,0,0, "Req increased to 4"],
+ ["4-May", "Design Engineer","Lucy","Vadodara",4,1,"8-May", 0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["5-May", "Design Engineer","Lucy","Vadodara",4,1,"15-May",3,1,1,1, 1,0,0,0, 0,0,0,0, 0,0,0,0, "Interview 6-May, docs collected"],
+ ["6-May", "Design Engineer","Lucy","Vadodara",4,1,"15-May",4,4,1,3, 0,0,0,1, 1,0,0,0, 0,0,0,0, ""],
+
+ ["28-Apr","Design Engineer","Hubner","Bangalore",2,1,"8-May",0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["29-Apr","Design Engineer","Hubner","Bangalore",2,1,"8-May",0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["30-Apr","Design Engineer","Hubner","Bangalore",2,1,"8-May",1,1,1,0, 1,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["1-May", "Design Engineer","Hubner","Bangalore",2,1,"8-May",1,1,1,0, 1,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["4-May", "Design Engineer","Hubner","Bangalore",2,1,"8-May",7,7,3,4, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["5-May", "Design Engineer","Hubner","Bangalore",2,1,"8-May",2,2,0,2, 0,0,0,0, 0,0,0,0, 0,0,0,0, "Arvind rejected 2, 1 more pending"],
+ ["6-May", "Design Engineer","Hubner","Bangalore",2,1,"8-May",1,1,0,1, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+
+ ["28-Apr","NC Programming","SAAB","Hyderabad",2,1,"30-May",2,2,2,2, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["29-Apr","NC Programming","SAAB","Hyderabad",2,1,"30-May",1,1,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["30-Apr","NC Programming","SAAB","Hyderabad",2,1,"30-May",0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["1-May", "NC Programming","SAAB","Hyderabad",2,1,"30-May",0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["4-May", "NC Programming","SAAB","Hyderabad",2,1,"30-May",1,0,0,1, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+ ["5-May", "NC Programming","SAAB","Hyderabad",2,1,"30-May",0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, "No profiles found yet"],
+ ["6-May", "NC Programming","SAAB","Hyderabad",2,1,"30-May",0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+
+ ["5-May", "Technical Writer","Hubner","Bangalore",1,1,"30-May",2,2,2,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, "Aravind to conduct 1 round"],
+ ["6-May", "Technical Writer","Hubner","Bangalore",1,1,"30-May",0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+
+ ["6-May", "SPM Design Eng","Jacob Muller","Bangalore",1,1,"30-May",2,2,2,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, ""],
+];
+
+// ── AGG HELPERS ────────────────────────────────────────────────────────────
+const DATE_ORDER = ["28-Apr","29-Apr","30-Apr","1-May","4-May","5-May","6-May"];
+
+function aggPositions(raw){
+  const map = {};
+  raw.forEach(r => {
+    const k = r[2]+'|||'+r[1];
+    if(!map[k]) map[k] = {customer:r[2],position:r[1],location:r[3],priority:r[5],
+      noReq:r[4],target:r[6],
+      sourced:0,intInt:0,selInt:0,rejInt:0,
+      proposed:0,cvRej:0,intClient:0,rejAfterInt:0,
+      shortlisted:0,finalSelect:0,drop:0,hrInt:0,readyJoin:0,offerRej:0,joined:0,
+      remarks:[]};
+    const e = map[k];
+    e.sourced+=r[7]; e.intInt+=r[8]; e.selInt+=r[9]; e.rejInt+=r[10];
+    e.proposed+=r[11]; e.cvRej+=r[12]; e.intClient+=r[14]; e.rejAfterInt+=r[15];
+    e.shortlisted+=r[16]; e.finalSelect+=r[17]; e.drop+=r[18];
+    e.hrInt+=r[19]; e.readyJoin+=r[20]; e.offerRej+=r[21]; e.joined+=r[22];
+    if(r[23]) e.remarks.push(r[0]+': '+r[23]);
+  });
+  return Object.values(map);
+}
+
+function aggCustomers(positions){
+  const map = {};
+  positions.forEach(p => {
+    if(!map[p.customer]) map[p.customer] = {customer:p.customer,location:p.location,
+      priority:99,positions:[],noReq:0,
+      sourced:0,intInt:0,selInt:0,rejInt:0,
+      proposed:0,cvRej:0,intClient:0,rejAfterInt:0,
+      shortlisted:0,finalSelect:0,hrInt:0,readyJoin:0,joined:0};
+    const c = map[p.customer];
+    c.positions.push(p.position);
+    c.noReq+=p.noReq; c.sourced+=p.sourced; c.intInt+=p.intInt; c.selInt+=p.selInt;
+    c.rejInt+=p.rejInt; c.proposed+=p.proposed; c.cvRej+=p.cvRej; c.intClient+=p.intClient;
+    c.rejAfterInt+=p.rejAfterInt; c.shortlisted+=p.shortlisted; c.finalSelect+=p.finalSelect;
+    c.hrInt+=p.hrInt; c.readyJoin+=p.readyJoin; c.joined+=p.joined;
+    if(p.priority < c.priority) c.priority = p.priority;
+  });
+  return Object.values(map);
+}
+
+function aggByDate(raw){
+  const map = {};
+  raw.forEach(r => {
+    if(!map[r[0]]) map[r[0]] = {date:r[0],sourced:0,intInt:0,selInt:0,proposed:0,intClient:0};
+    map[r[0]].sourced+=r[7]; map[r[0]].intInt+=r[8]; map[r[0]].selInt+=r[9];
+    map[r[0]].proposed+=r[11]; map[r[0]].intClient+=r[14];
+  });
+  return DATE_ORDER.filter(d=>map[d]).map(d=>map[d]);
+}
+
+function totalOf(positions){
+  return positions.reduce((a,p)=>({
+    sourced:a.sourced+p.sourced, intInt:a.intInt+p.intInt, selInt:a.selInt+p.selInt,
+    proposed:a.proposed+p.proposed, intClient:a.intClient+p.intClient,
+    shortlisted:a.shortlisted+p.shortlisted, finalSelect:a.finalSelect+p.finalSelect,
+    hrInt:a.hrInt+p.hrInt, readyJoin:a.readyJoin+p.readyJoin, joined:a.joined+p.joined,
+    noReq:a.noReq+p.noReq
+  }), {sourced:0,intInt:0,selInt:0,proposed:0,intClient:0,shortlisted:0,finalSelect:0,hrInt:0,readyJoin:0,joined:0,noReq:0});
+}
+
+// ── RENDER ─────────────────────────────────────────────────────────────────
+const COLORS=['#2563eb','#16a34a','#ea580c','#7c3aed','#0d9488','#dc2626','#ca8a04','#0891b2'];
+const chartInstances = {};
+
+function destroyCharts(prefix){
+  Object.keys(chartInstances).filter(k=>k.startsWith(prefix)).forEach(k=>{
+    chartInstances[k].destroy(); delete chartInstances[k];
+  });
+}
+
+function pbadge(p){ const cl=p===1?'p1':p===2?'p2':'p3'; return `<span class="pbadge ${cl}">P${p}</span>`; }
+
+function pct(obj){
+  const best = Math.max(obj.joined,obj.readyJoin,obj.finalSelect,obj.hrInt,obj.shortlisted,obj.intClient,obj.proposed);
+  return obj.noReq ? Math.min(100,Math.round(best/obj.noReq*100)) : 0;
+}
+
+function funnelHTML(tot){
+  const mx = tot.sourced||1;
+  const rows=[
+    {l:'Sourced',v:tot.sourced,c:'#2563eb'},{l:'Int. Interviewed',v:tot.intInt,c:'#7c3aed'},
+    {l:'Int. Selected',v:tot.selInt,c:'#0d9488'},{l:'Proposed to Client',v:tot.proposed,c:'#ea580c'},
+    {l:'Client Interviewed',v:tot.intClient,c:'#f59e0b'},{l:'Shortlisted',v:tot.shortlisted,c:'#16a34a'},
+    {l:'Final Selected',v:tot.finalSelect,c:'#15803d'},{l:'HR Interview',v:tot.hrInt,c:'#059669'},
+    {l:'Ready to Join',v:tot.readyJoin,c:'#0891b2'},{l:'Joined',v:tot.joined,c:'#1d4ed8'},
+  ];
+  return rows.map(r=>`<div class="frow">
+    <div class="flbl">${r.l}</div>
+    <div class="fbar-wrap"><div class="fbar" style="width:${Math.max(3,Math.round(r.v/mx*100))}%;background:${r.c}">${r.v>0?r.v:''}</div></div>
+    <div class="fcount" style="color:${r.c}">${r.v}</div>
+  </div>`).join('');
+}
+
+function customerCardHTML(c, recId, idx){
+  const p = pct(c);
+  return `<div class="card" id="cc-${recId}-${idx}" onclick="openCustomer('${recId}',${idx})">
+    <div class="card-top"><div>
+      <div class="card-name">${c.customer}</div>
+      <div class="card-sub">📍 ${c.location} · ${c.positions.length} position(s)</div>
+    </div>${pbadge(c.priority)}</div>
+    <div style="font-size:11px;color:#64748b;margin-bottom:6px">${[...new Set(c.positions)].join(' · ')}</div>
+    <div class="chips">
+      <div class="chip"><div class="chip-v">${c.noReq}</div><div class="chip-l">Req</div></div>
+      <div class="chip"><div class="chip-v">${c.sourced}</div><div class="chip-l">Sourced</div></div>
+      <div class="chip"><div class="chip-v">${c.proposed}</div><div class="chip-l">Proposed</div></div>
+      <div class="chip"><div class="chip-v">${c.intClient}</div><div class="chip-l">At Client</div></div>
+      <div class="chip hi"><div class="chip-v">${c.joined}</div><div class="chip-l">Joined</div></div>
+    </div>
+    <div class="pbar"><div class="pfill" style="width:${p}%"></div></div>
+    <div class="pct-lbl">${p}% progress</div>
+  </div>`;
+}
+
+function positionCardHTML(pos, recId, idx){
+  const p = pct(pos);
+  return `<div class="card" id="pc-${recId}-${idx}" onclick="openPosition('${recId}',${idx})">
+    <div class="card-top"><div>
+      <div class="card-name">${pos.position}</div>
+      <div class="card-sub">🏢 ${pos.customer} · 📍 ${pos.location}</div>
+    </div>${pbadge(pos.priority)}</div>
+    <div style="font-size:10px;color:#94a3b8;margin-bottom:6px">Target: ${pos.target}</div>
+    <div class="chips">
+      <div class="chip"><div class="chip-v">${pos.noReq}</div><div class="chip-l">Req</div></div>
+      <div class="chip"><div class="chip-v">${pos.sourced}</div><div class="chip-l">Sourced</div></div>
+      <div class="chip"><div class="chip-v">${pos.intInt}</div><div class="chip-l">Int.Int</div></div>
+      <div class="chip"><div class="chip-v">${pos.proposed}</div><div class="chip-l">Proposed</div></div>
+      <div class="chip"><div class="chip-v">${pos.intClient}</div><div class="chip-l">At Client</div></div>
+      <div class="chip hi"><div class="chip-v">${pos.joined+pos.readyJoin}</div><div class="chip-l">Joined/Ready</div></div>
+    </div>
+    <div class="pbar"><div class="pfill" style="width:${p}%"></div></div>
+    <div class="pct-lbl">${p}% progress</div>
+  </div>`;
+}
+
+function buildMainView(recId, raw, positions, customers){
+  const tot = totalOf(positions);
+  const noReq = tot.noReq;
+  return `
+    <div class="rec-bar">
+      <div><div class="rec-name">${recId==='chaitanya'?'Chaitanya':'Karthik'}</div>
+      <div class="rec-meta">${[...new Set(customers.map(c=>c.location))].join(' · ')} · ${customers.length} customers · ${positions.length} positions</div></div>
+      <div class="rec-stats">
+        ${[['Req',noReq],['Sourced',tot.sourced],['Proposed',tot.proposed],['At Client',tot.intClient],['Joined/Ready',tot.joined+tot.readyJoin]].map(s=>`<div class="rstat"><div class="n" style="color:${s[0]==='Joined/Ready'?'#16a34a':'#2563eb'}">${s[1]}</div><div class="l">${s[0]}</div></div>`).join('')}
+      </div>
+    </div>
+    <div class="kpi-row">
+      <div class="kpi" style="--c:#2563eb"><div class="kpi-lbl">Sourced</div><div class="kpi-val">${tot.sourced}</div><div class="kpi-sub">Profiles found</div></div>
+      <div class="kpi" style="--c:#7c3aed"><div class="kpi-lbl">Int. Interviewed</div><div class="kpi-val">${tot.intInt}</div><div class="kpi-sub">Internal screen</div></div>
+      <div class="kpi" style="--c:#0d9488"><div class="kpi-lbl">Proposed</div><div class="kpi-val">${tot.proposed}</div><div class="kpi-sub">Sent to client</div></div>
+      <div class="kpi" style="--c:#ea580c"><div class="kpi-lbl">Client Interviewed</div><div class="kpi-val">${tot.intClient}</div><div class="kpi-sub">At client stage</div></div>
+      <div class="kpi" style="--c:#16a34a"><div class="kpi-lbl">Shortlisted</div><div class="kpi-val">${tot.shortlisted}</div><div class="kpi-sub">Post-client</div></div>
+      <div class="kpi" style="--c:#15803d"><div class="kpi-lbl">Joined / Ready</div><div class="kpi-val">${tot.joined+tot.readyJoin}</div><div class="kpi-sub">of ${noReq} required</div></div>
+    </div>
+    <div class="stitle">Overall Recruitment Funnel</div>
+    <div class="funnel-wrap">${funnelHTML(tot)}</div>
+    <div class="stitle">Daily Activity</div>
+    <div class="chart-wrap"><canvas id="daily-${recId}" style="max-height:230px"></canvas></div>
+    <div class="stitle">By Customer — click to drill down</div>
+    <div class="cards-grid" id="cust-grid-${recId}">
+      ${customers.map((c,i)=>customerCardHTML(c,recId,i)).join('')}
+    </div>
+    <div class="stitle">By Position — click to drill down</div>
+    <div class="cards-grid" id="pos-grid-${recId}">
+      ${positions.map((p,i)=>positionCardHTML(p,recId,i)).join('')}
+    </div>
+  `;
+}
+
+function buildDailyChart(recId, raw){
+  const daily = aggByDate(raw);
+  const ctx = document.getElementById('daily-'+recId);
+  if(!ctx) return;
+  if(chartInstances['daily-'+recId]) chartInstances['daily-'+recId].destroy();
+  chartInstances['daily-'+recId] = new Chart(ctx.getContext('2d'),{
+    type:'bar',
+    data:{
+      labels:daily.map(d=>d.date),
+      datasets:[
+        {label:'Sourced',data:daily.map(d=>d.sourced),backgroundColor:'#93c5fd',borderRadius:3},
+        {label:'Int.Interviewed',data:daily.map(d=>d.intInt),backgroundColor:'#c4b5fd',borderRadius:3},
+        {label:'Proposed',data:daily.map(d=>d.proposed),backgroundColor:'#6ee7b7',borderRadius:3},
+        {label:'Client Int.',data:daily.map(d=>d.intClient),backgroundColor:'#fde68a',borderRadius:3},
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'top',labels:{usePointStyle:true,padding:14,font:{size:11}}}},
+      scales:{x:{grid:{display:false}},y:{beginAtZero:true,grid:{color:'#f1f5f9'}}}}
+  });
+}
+
+// ── STATE ──────────────────────────────────────────────────────────────────
+const STATE = {
+  ch: { raw:CH, positions:null, customers:null, chartsBuilt:false },
+  ka: { raw:KA, positions:null, customers:null, chartsBuilt:false },
+};
+
+function initRecruiter(key, recId, panelId){
+  const s = STATE[key];
+  s.positions = aggPositions(s.raw);
+  s.customers = aggCustomers(s.positions);
+  document.getElementById(panelId).innerHTML =
+    `<div id="main-${recId}">${buildMainView(recId,s.raw,s.positions,s.customers)}</div><div id="det-${recId}" style="display:none"></div>`;
+}
+
+function buildCharts(key, recId){
+  if(STATE[key].chartsBuilt) return;
+  STATE[key].chartsBuilt = true;
+  setTimeout(()=>buildDailyChart(recId, STATE[key].raw), 50);
+}
+
+// ── TAB SWITCHING ──────────────────────────────────────────────────────────
+function showTab(name, btn){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('panel-'+name).classList.add('active');
+  if(name==='chaitanya') buildCharts('ch','chaitanya');
+  if(name==='karthik')   buildCharts('ka','karthik');
+}
+
+// ── CUSTOMER DETAIL ────────────────────────────────────────────────────────
+function openCustomer(recId, idx){
+  const key = recId==='chaitanya'?'ch':'ka';
+  const customer = STATE[key].customers[idx];
+  const positions = STATE[key].positions.filter(p=>p.customer===customer.customer);
+  const rawFiltered = STATE[key].raw.filter(r=>r[2]===customer.customer);
+  const tot = totalOf(positions);
+
+  document.getElementById('main-'+recId).style.display='none';
+  const det = document.getElementById('det-'+recId);
+  det.style.display='block';
+  destroyCharts('det-'+recId);
+
+  const posCards = positions.map((p,i)=>`
+    <div class="card" onclick="openPositionDirect('${recId}','${p.position.replace(/'/g,"\\'")}')">
+      <div class="card-top"><div><div class="card-name">${p.position}</div><div class="card-sub">Target: ${p.target} · Req: ${p.noReq}</div></div>${pbadge(p.priority)}</div>
+      <div class="chips" style="margin-top:6px">
+        <div class="chip"><div class="chip-v">${p.sourced}</div><div class="chip-l">Sourced</div></div>
+        <div class="chip"><div class="chip-v">${p.proposed}</div><div class="chip-l">Proposed</div></div>
+        <div class="chip"><div class="chip-v">${p.intClient}</div><div class="chip-l">At Client</div></div>
+        <div class="chip"><div class="chip-v">${p.shortlisted}</div><div class="chip-l">Shortlist</div></div>
+        <div class="chip hi"><div class="chip-v">${p.joined}</div><div class="chip-l">Joined</div></div>
+      </div>
+      <div class="pbar" style="margin-top:7px"><div class="pfill" style="width:${pct(p)}%"></div></div>
+      <div class="pct-lbl">${pct(p)}% · click for details</div>
+    </div>`).join('');
+
+  const tblRows = positions.map(p=>`<tr>
+    <td>${p.position}</td><td class="num">${p.noReq}</td><td class="num">${p.sourced}</td>
+    <td class="num">${p.intInt}</td><td class="num">${p.selInt}</td><td class="num">${p.proposed}</td>
+    <td class="num">${p.cvRej}</td><td class="num">${p.intClient}</td><td class="num">${p.rejAfterInt}</td>
+    <td class="num">${p.shortlisted}</td><td class="num">${p.finalSelect}</td>
+    <td class="num" style="color:#16a34a;font-weight:800">${p.joined}</td>
+    <td class="num" style="color:#0891b2;font-weight:800">${p.readyJoin}</td>
+  </tr>`).join('');
+
+  det.innerHTML = `
+    <button class="back-btn" onclick="closeDetail('${recId}')">← All Customers</button>
+    <div class="det-header">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px">
+        <div><div class="det-name">${customer.customer}</div>
+        <div class="det-meta">📍 ${customer.location} · ${positions.length} position(s) · ${customer.noReq} total requirements</div></div>
+        ${pbadge(customer.priority)}
+      </div>
+      <div class="det-stats">
+        ${[['Sourced',tot.sourced,'#2563eb'],['Proposed',tot.proposed,'#7c3aed'],['CV Rej',tot.cvRej,'#dc2626'],['At Client',tot.intClient,'#ea580c'],['Shortlisted',tot.shortlisted,'#0d9488'],['Final Sel',tot.finalSelect,'#15803d'],['Joined',tot.joined,'#16a34a'],['Ready',tot.readyJoin,'#0891b2']].map(s=>`<div class="det-stat"><div class="n" style="color:${s[2]}">${s[1]}</div><div class="l">${s[0]}</div></div>`).join('')}
+      </div>
+    </div>
+    <div class="stitle">Positions (click any for details)</div>
+    <div class="cards-grid">${posCards}</div>
+    <div class="chart-2col">
+      <div><div class="stitle">Funnel</div><div class="funnel-wrap">${funnelHTML(tot)}</div></div>
+      <div><div class="stitle">Daily Activity</div><div class="chart-wrap"><canvas id="det-${recId}-daily" style="max-height:280px"></canvas></div></div>
+    </div>
+    <div class="stitle">Full Pipeline Breakdown</div>
+    <div class="tbl-wrap"><table class="dtbl">
+      <thead><tr><th>Position</th><th>Req</th><th>Sourced</th><th>Int.Int</th><th>Sel.Int</th><th>Proposed</th><th>CV Rej</th><th>Cl.Int</th><th>Rej@Int</th><th>Shortlist</th><th>Final</th><th>Joined</th><th>Ready</th></tr></thead>
+      <tbody>${tblRows}</tbody>
+    </table></div>`;
+
+  setTimeout(()=>{
+    const daily = aggByDate(rawFiltered);
+    const ctx = document.getElementById('det-'+recId+'-daily');
+    if(ctx) {
+      chartInstances['det-'+recId+'-daily'] = new Chart(ctx.getContext('2d'),{
+        type:'line',
+        data:{labels:daily.map(d=>d.date),datasets:[
+          {label:'Sourced',data:daily.map(d=>d.sourced),borderColor:'#2563eb',backgroundColor:'#2563eb15',tension:.3,fill:true},
+          {label:'Proposed',data:daily.map(d=>d.proposed),borderColor:'#16a34a',backgroundColor:'#16a34a10',tension:.3},
+          {label:'Client Int.',data:daily.map(d=>d.intClient),borderColor:'#ea580c',backgroundColor:'#ea580c10',tension:.3},
+        ]},
+        options:{responsive:true,maintainAspectRatio:false,
+          plugins:{legend:{position:'top',labels:{usePointStyle:true,padding:12,font:{size:11}}}},
+          scales:{x:{grid:{display:false}},y:{beginAtZero:true,grid:{color:'#f1f5f9'}}}}
+      });
+    }
+  }, 50);
+}
+
+// ── POSITION DETAIL ────────────────────────────────────────────────────────
+function openPosition(recId, idx){
+  const key = recId==='chaitanya'?'ch':'ka';
+  const pos = STATE[key].positions[idx];
+  showPositionDetail(recId, pos, key);
+}
+
+function openPositionDirect(recId, posName){
+  const key = recId==='chaitanya'?'ch':'ka';
+  const pos = STATE[key].positions.find(p=>p.position===posName);
+  if(pos) showPositionDetail(recId, pos, key);
+}
+
+function showPositionDetail(recId, pos, key){
+  document.getElementById('main-'+recId).style.display='none';
+  const det = document.getElementById('det-'+recId);
+  det.style.display='block';
+  destroyCharts('det-'+recId);
+
+  const rawFiltered = STATE[key].raw.filter(r=>r[1]===pos.position && r[2]===pos.customer);
+  const daily = aggByDate(rawFiltered);
+  const tot = {sourced:pos.sourced,intInt:pos.intInt,selInt:pos.selInt,proposed:pos.proposed,
+    intClient:pos.intClient,shortlisted:pos.shortlisted,finalSelect:pos.finalSelect,
+    hrInt:pos.hrInt,readyJoin:pos.readyJoin,joined:pos.joined,noReq:pos.noReq};
+
+  const dailyRows = daily.filter(d=>d.sourced||d.intInt||d.proposed||d.intClient).map(d=>`
+    <tr><td>${d.date}</td><td class="num">${d.sourced}</td><td class="num">${d.intInt}</td>
+    <td class="num">${d.proposed}</td><td class="num">${d.intClient}</td></tr>`).join('');
+
+  det.innerHTML = `
+    <button class="back-btn" onclick="closeDetail('${recId}')">← All Customers & Positions</button>
+    <div class="det-header">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px">
+        <div><div class="det-name">${pos.position}</div>
+        <div class="det-meta">🏢 ${pos.customer} · 📍 ${pos.location} · Target: ${pos.target}</div></div>
+        ${pbadge(pos.priority)}
+      </div>
+      <div class="det-stats">
+        ${[['Required',pos.noReq,'#64748b'],['Sourced',pos.sourced,'#2563eb'],['Int.Int',pos.intInt,'#7c3aed'],['Int.Sel',pos.selInt,'#0d9488'],['Proposed',pos.proposed,'#ea580c'],['At Client',pos.intClient,'#f59e0b'],['Shortlisted',pos.shortlisted,'#16a34a'],['Final Sel',pos.finalSelect,'#15803d'],['HR Int',pos.hrInt,'#059669'],['Ready',pos.readyJoin,'#0891b2'],['Joined',pos.joined,'#1d4ed8']].map(s=>`<div class="det-stat"><div class="n" style="color:${s[2]}">${s[1]}</div><div class="l">${s[0]}</div></div>`).join('')}
+      </div>
+      ${pos.remarks.length?`<div style="margin-top:10px;font-size:11px;color:#64748b;background:#fff;border-radius:7px;padding:8px 12px;border:1px solid #e2e8f0">📝 ${pos.remarks.slice(-2).join(' | ')}</div>`:''}
+    </div>
+    <div class="chart-2col">
+      <div><div class="stitle">Pipeline Funnel</div><div class="funnel-wrap">${funnelHTML(tot)}</div></div>
+      <div>
+        <div class="stitle">Daily Activity Trend</div>
+        <div class="chart-wrap"><canvas id="det-${recId}-pos-daily" style="max-height:280px"></canvas></div>
+        <div class="stitle" style="margin-top:16px">Daily Breakdown</div>
+        <div class="tbl-wrap"><table class="dtbl">
+          <thead><tr><th>Date</th><th>Sourced</th><th>Int.Int</th><th>Proposed</th><th>Cl.Int</th></tr></thead>
+          <tbody>${dailyRows||'<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:12px">No daily activity recorded</td></tr>'}</tbody>
+        </table></div>
+      </div>
+    </div>`;
+
+  setTimeout(()=>{
+    const ctx = document.getElementById('det-'+recId+'-pos-daily');
+    if(ctx && daily.length) {
+      chartInstances['det-'+recId+'-pos-daily'] = new Chart(ctx.getContext('2d'),{
+        type:'bar',
+        data:{labels:daily.map(d=>d.date),datasets:[
+          {label:'Sourced',data:daily.map(d=>d.sourced),backgroundColor:'#93c5fd',borderRadius:3},
+          {label:'Int.Interviewed',data:daily.map(d=>d.intInt),backgroundColor:'#c4b5fd',borderRadius:3},
+          {label:'Proposed',data:daily.map(d=>d.proposed),backgroundColor:'#6ee7b7',borderRadius:3},
+          {label:'Client Int.',data:daily.map(d=>d.intClient),backgroundColor:'#fde68a',borderRadius:3},
+        ]},
+        options:{responsive:true,maintainAspectRatio:false,
+          plugins:{legend:{position:'top',labels:{usePointStyle:true,padding:12,font:{size:11}}}},
+          scales:{x:{grid:{display:false}},y:{beginAtZero:true,grid:{color:'#f1f5f9'}}}}
+      });
+    }
+  }, 50);
+}
+
+function closeDetail(recId){
+  destroyCharts('det-'+recId);
+  document.getElementById('det-'+recId).style.display='none';
+  document.getElementById('det-'+recId).innerHTML='';
+  document.getElementById('main-'+recId).style.display='block';
+}
+
+// ── BOOT ───────────────────────────────────────────────────────────────────
+initRecruiter('ch','chaitanya','panel-chaitanya');
+initRecruiter('ka','karthik','panel-karthik');
+
+// Update tab badges
+document.getElementById('tb-ch').textContent = STATE.ch.customers.length+' cust · '+STATE.ch.positions.length+' pos';
+document.getElementById('tb-ka').textContent = STATE.ka.customers.length+' cust · '+STATE.ka.positions.length+' pos';
+
+// Build Chaitanya charts now (visible), Karthik when tab is clicked
+buildCharts('ch','chaitanya');
+</script>
+</body>
+</html>
